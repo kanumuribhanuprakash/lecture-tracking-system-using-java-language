@@ -1,0 +1,281 @@
+import java.util.*;
+
+class Lecturer {
+    private String name;
+    private String id;
+    private String currentClassroom;
+    private List<LectureMaterial> materials;
+
+    public Lecturer(String name, String id) {
+        this.name = name;
+        this.id = id;
+        this.materials = new ArrayList<>();
+    }
+    public String getName() { return name; }
+    public String getId() { return id; }
+    public String getCurrentClassroom() { return currentClassroom; }
+    public void setCurrentClassroom(String classroom) { this.currentClassroom = classroom; }
+    public List<LectureMaterial> getMaterials() { return materials; }
+    public void uploadMaterial(LectureMaterial material) { materials.add(material); }
+}
+
+class Classroom {
+    private String id;
+    private boolean occupied;
+    private Lecturer currentLecturer;
+
+    public Classroom(String id) {
+        this.id = id;
+        this.occupied = false;
+        this.currentLecturer = null;
+    }
+    public String getId() { return id; }
+    public boolean isOccupied() { return occupied; }
+    public Lecturer getCurrentLecturer() { return currentLecturer; }
+    public void assignLecturer(Lecturer lecturer) {
+        this.occupied = true;
+        this.currentLecturer = lecturer;
+        lecturer.setCurrentClassroom(this.id);
+    }
+    public void freeClassroom() {
+        if (currentLecturer != null) {
+            currentLecturer.setCurrentClassroom(null);
+        }
+        this.occupied = false;
+        this.currentLecturer = null;
+    }
+}
+
+class LectureMaterial {
+    private String title;
+    private String lecturerId;
+    private String classroomId;
+    private String content;
+
+    public LectureMaterial(String title, String lecturerId, String classroomId, String content) {
+        this.title = title;
+        this.lecturerId = lecturerId;
+        this.classroomId = classroomId;
+        this.content = content;
+    }
+    public String getTitle() { return title; }
+    public String getLecturerId() { return lecturerId; }
+    public String getClassroomId() { return classroomId; }
+    public String getContent() { return content; }
+}
+
+class Student {
+    private String name;
+    private String rollNumber;
+
+    public Student(String name, String rollNumber) {
+        this.name = name;
+        this.rollNumber = rollNumber;
+    }
+
+    public String getName() { return name; }
+    public String getRollNumber() { return rollNumber; }
+}
+
+class LectureTrackingSystem {
+    private List<Lecturer> lecturers = new ArrayList<>();
+    private List<Classroom> classrooms = new ArrayList<>();
+    private List<LectureMaterial> materials = new ArrayList<>();
+
+    public void addLecturer(Lecturer l) { lecturers.add(l); }
+    public void addClassroom(Classroom c) { classrooms.add(c); }
+
+    public void assignLecturerToClassroom(String lecturerId, String classroomId) {
+        Lecturer lecturer = null;
+        Classroom classroom = null;
+        for (Lecturer l : lecturers) if (l.getId().equals(lecturerId)) lecturer = l;
+        for (Classroom c : classrooms) if (c.getId().equals(classroomId)) classroom = c;
+
+        if (lecturer != null && classroom != null && !classroom.isOccupied()) {
+            classroom.assignLecturer(lecturer);
+            System.out.println("SUCCESS: Lecturer " + lecturer.getName() + " assigned to " + classroom.getId());
+        } else {
+            System.out.println("FAILED: Assignment failed (maybe classroom occupied or invalid IDs).");
+        }
+    }
+
+    public void freeClassroom(String classroomId) {
+        for (Classroom c : classrooms) {
+            if (c.getId().equals(classroomId)) {
+                String lecturerName = c.getCurrentLecturer() != null ? c.getCurrentLecturer().getName() : "None";
+                c.freeClassroom();
+                System.out.println("Classroom " + classroomId + " freed (was occupied by: " + lecturerName + ")");
+                return;
+            }
+        }
+        System.out.println("Classroom not found.");
+    }
+
+    public void uploadMaterialByLecturer(String lecturerId, String classroomId, String title, String content) {
+        Lecturer lecturer = null;
+        for (Lecturer l : lecturers) if (l.getId().equals(lecturerId)) lecturer = l;
+        if (lecturer != null) {
+            LectureMaterial material = new LectureMaterial(title, lecturerId, classroomId, content);
+            lecturer.uploadMaterial(material);
+            materials.add(material);
+            System.out.println("SUCCESS: Material '" + title + "' uploaded by " + lecturer.getName() + " for classroom " + classroomId);
+        } else {
+            System.out.println("FAILED: Invalid lecturer ID.");
+        }
+    }
+
+    public void getAvailableClassrooms() {
+        System.out.println("\n=== CLASSROOM STATUS ===");
+        for (Classroom c : classrooms) {
+            if (c.isOccupied()) {
+                System.out.println("OCCUPIED: " + c.getId() + " -> Lecturer: " + c.getCurrentLecturer().getName());
+            } else {
+                System.out.println("AVAILABLE: " + c.getId() + " -> No lecturer assigned");
+            }
+        }
+        System.out.println("========================");
+    }
+
+    public void getMaterialsForStudent() {
+        System.out.println("\n=== LECTURE MATERIALS BY CLASSROOM ===");
+        if (materials.isEmpty()) {
+            System.out.println("No materials uploaded yet.");
+            return;
+        }
+        Map<String, List<LectureMaterial>> materialsByClassroom = new HashMap<>();
+        for (LectureMaterial m : materials) {
+            materialsByClassroom.computeIfAbsent(m.getClassroomId(), k -> new ArrayList<>()).add(m);
+        }
+        for (String classroomId : materialsByClassroom.keySet()) {
+            System.out.println("\nClassroom: " + classroomId);
+            for (LectureMaterial m : materialsByClassroom.get(classroomId)) {
+                Lecturer lecturer = null;
+                for (Lecturer l : lecturers) if (l.getId().equals(m.getLecturerId())) lecturer = l;
+                String lecturerName = lecturer != null ? lecturer.getName() : "Unknown";
+                System.out.println("  - " + m.getTitle() + " (by " + lecturerName + ")");
+                System.out.println("    Content: " + m.getContent());
+            }
+        }
+        System.out.println("=====================================");
+    }
+
+    public void showSystemStatus() {
+        System.out.println("\n=== COMPLETE SYSTEM STATUS ===");
+        System.out.println("\nLECTURER ASSIGNMENTS:");
+        boolean anyAssigned = false;
+        for (Lecturer l : lecturers) {
+            if (l.getCurrentClassroom() != null) {
+                System.out.println("Lecturer: " + l.getName() + " -> Classroom: " + l.getCurrentClassroom());
+                if (!l.getMaterials().isEmpty()) {
+                    System.out.println("  Materials uploaded:");
+                    for (LectureMaterial m : l.getMaterials()) {
+                        System.out.println("    * " + m.getTitle());
+                    }
+                } else {
+                    System.out.println("  No materials uploaded yet.");
+                }
+                anyAssigned = true;
+            }
+        }
+        if (!anyAssigned) {
+            System.out.println("No lecturers currently assigned to classrooms.");
+        }
+        System.out.println("\nUNASSIGNED LECTURERS:");
+        boolean anyUnassigned = false;
+        for (Lecturer l : lecturers) {
+            if (l.getCurrentClassroom() == null) {
+                System.out.println("Lecturer: " + l.getName() + " (Not assigned)");
+                anyUnassigned = true;
+            }
+        }
+        if (!anyUnassigned) {
+            System.out.println("All lecturers are assigned to classrooms.");
+        }
+        System.out.println("==============================");
+    }
+
+    public void displayMenu() {
+        System.out.println("\n--- Lecture Tracking System Menu ---");
+        System.out.println("1. Add Lecturer");
+        System.out.println("2. Assign Lecturer to Classroom");
+        System.out.println("3. Free a Classroom");
+        System.out.println("4. Upload Lecture Material");
+        System.out.println("5. View Classroom Status");
+        System.out.println("6. View Lecture Materials");
+        System.out.println("7. Show Complete System Status");
+        System.out.println("8. Exit");
+        System.out.print("Enter your choice: ");
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        LectureTrackingSystem lts = new LectureTrackingSystem();
+        Scanner sc = new Scanner(System.in);
+        boolean running = true;
+
+        // Predefine classrooms Room101-Room110
+        for (int i = 101; i <= 110; i++) {
+            lts.addClassroom(new Classroom("Room" + i));
+        }
+        System.out.println("Predefined classrooms Room101 to Room110 added.");
+
+        while (running) {
+            lts.displayMenu();
+            int choice = -1;
+            try { choice = Integer.parseInt(sc.nextLine()); } 
+            catch (Exception e) { choice = -1; }
+
+            switch (choice) {
+                case 1:
+                    System.out.print("Enter lecturer name: ");
+                    String lname = sc.nextLine();
+                    System.out.print("Enter lecturer ID: ");
+                    String lid = sc.nextLine();
+                    lts.addLecturer(new Lecturer(lname, lid));
+                    System.out.println("SUCCESS: Lecturer added.");
+                    break;
+                
+                case 2:
+                    System.out.print("Enter lecturer ID: ");
+                    String alid = sc.nextLine();
+                    System.out.print("Enter classroom ID (Room101 to Room110): ");
+                    String acid = sc.nextLine();
+                    lts.assignLecturerToClassroom(alid, acid);
+                    break;
+                case 3:
+                    System.out.print("Enter classroom ID to free (Room101 to Room110): ");
+                    String fcid = sc.nextLine();
+                    lts.freeClassroom(fcid);
+                    break;
+                case 4:
+                    System.out.print("Enter lecturer ID: ");
+                    String ulid = sc.nextLine();
+                    System.out.print("Enter classroom ID (Room101 to Room110): ");
+                    String ucid = sc.nextLine();
+                    System.out.print("Enter material title: ");
+                    String mtitle = sc.nextLine();
+                    System.out.print("Enter material content: ");
+                    String mcontent = sc.nextLine();
+                    lts.uploadMaterialByLecturer(ulid, ucid, mtitle, mcontent);
+                    break;
+                case 5:
+                    lts.getAvailableClassrooms();
+                    break;
+                case 6:
+                    lts.getMaterialsForStudent();
+                    break;
+                case 7:
+                    lts.showSystemStatus();
+                    break;
+                case 8:
+                    running = false;
+                    System.out.println("Exiting system.");
+                    break;
+                default:
+                    System.out.println("Invalid choice!");
+            }
+        }
+        sc.close();
+    }
+}
